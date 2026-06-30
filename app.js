@@ -113,8 +113,8 @@ let state = {
   shopping: J.get("cieg.shopping", {}),         // { "0-2": true }
   theme: store.get("cieg.theme") || "dark",
 };
-/* reset plan si es de otro día y ya estaba completado */
-if(state.today && state.today.date !== todayKey() && state.today.saved){
+/* reset plan si es de otro día (sin rellenos automáticos: empieza vacío) */
+if(state.today && state.today.date !== todayKey()){
   state.today = null;
 }
 
@@ -124,6 +124,14 @@ const save = {
   hist(){ J.set("cieg.history", state.history); },
   shop(){ J.set("cieg.shopping", state.shopping); },
 };
+
+// Crea (si hace falta) el molde del día de hoy SIN elegir ninguna comida por ti.
+function ensureTodayShell(){
+  if(!state.today || state.today.date !== todayKey()){
+    state.today = { date:todayKey(), saved:false, desayuno:null, comida:null, merienda:null, cena:null };
+  }
+  return state.today;
+}
 
 /* ---------- UTILIDADES ---------- */
 const $  = s => document.querySelector(s);
@@ -171,51 +179,57 @@ function renderHoy(animateRings=false){
 
   const meals = state.today;
   const container = $("#meals");
-
-  if(!meals){
-    container.innerHTML = `<div class="empty"><div class="e">🍽️</div><h4>Tu día está vacío</h4><p>Pulsa <b>Generar mi día</b> o elige un menú en la pestaña Menús.</p></div>`;
-    setRings(0,0,false);
-    $("#v-prot").textContent="0"; $("#lg-prot").textContent="0"; $("#lg-kcal").textContent="0";
-    $("#ring-status").textContent="Sin plan aún"; $("#ring-status").style.color="var(--text-3)";
-    setSaveBtn(false);
-    return;
-  }
+  const count = meals ? BLOCKS.filter(b=>meals[b]).length : 0;
 
   container.innerHTML = BLOCKS.map((b,i) => {
-    const it = item(b, meals[b]);
-    const fav = state.favorites[b].includes(it.id);
-    return `
-    <div class="meal" style="animation-delay:${i*60}ms" data-block="${b}">
-      <div class="thumb" style="background:${CAT_TINT[b]}" data-detail="${b}">${it.emoji}</div>
-      <div class="meal-body" data-detail="${b}">
-        <div class="meal-tag">${BLOCK_LABEL[b]}</div>
-        <div class="meal-name">${it.name}</div>
-        <div class="meal-macros">
-          <span class="chip p">${it.prot} g</span>
-          <span class="chip k">${it.kcal} kcal</span>
+    const id = meals ? meals[b] : null;
+    if(id){
+      const it = item(b, id);
+      const fav = state.favorites[b].includes(it.id);
+      return `
+      <div class="meal" style="animation-delay:${i*60}ms" data-block="${b}">
+        <div class="thumb" style="background:${CAT_TINT[b]}" data-detail="${b}">${it.emoji}</div>
+        <div class="meal-body" data-detail="${b}">
+          <div class="meal-tag">${BLOCK_LABEL[b]}</div>
+          <div class="meal-name">${it.name}</div>
+          <div class="meal-macros">
+            <span class="chip p">${it.prot} g</span>
+            <span class="chip k">${it.kcal} kcal</span>
+          </div>
         </div>
+        <div class="meal-actions">
+          <button class="fav ${fav?'on':''}" data-fav="${b}" aria-label="Favorito">
+            <svg viewBox="0 0 24 24" fill="${fav?'currentColor':'none'}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.2C.4 8.6 2 5 5.4 5 7.5 5 9 6.3 12 9c3-2.7 4.5-4 6.6-4C22 5 23.6 8.6 22 11.8 19.5 16.4 12 21 12 21Z"/></svg>
+          </button>
+          <button class="swapbtn" data-swap="${b}">Cambiar</button>
+        </div>
+      </div>`;
+    }
+    return `
+    <div class="meal slot" style="animation-delay:${i*60}ms" data-slot="${b}">
+      <div class="thumb slot-thumb">+</div>
+      <div class="meal-body">
+        <div class="meal-tag">${BLOCK_LABEL[b]}</div>
+        <div class="meal-name slot-name">Elegir ${BLOCK_LABEL[b].toLowerCase()}</div>
+        <div class="slot-hint">10 opciones disponibles</div>
       </div>
-      <div class="meal-actions">
-        <button class="fav ${fav?'on':''}" data-fav="${b}" aria-label="Favorito">
-          <svg viewBox="0 0 24 24" fill="${fav?'currentColor':'none'}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.2C.4 8.6 2 5 5.4 5 7.5 5 9 6.3 12 9c3-2.7 4.5-4 6.6-4C22 5 23.6 8.6 22 11.8 19.5 16.4 12 21 12 21Z"/></svg>
-        </button>
-        <button class="swapbtn" data-swap="${b}">Cambiar</button>
-      </div>
+      <div class="slot-chevron">›</div>
     </div>`;
   }).join("");
 
-  const m = dayMacros(meals);
+  const m = meals ? dayMacros(meals) : {prot:0,kcal:0};
   $("#v-prot").textContent = m.prot;
   animateCount($("#lg-prot"), m.prot);
   animateCount($("#lg-kcal"), m.kcal);
   setRings(m.prot, m.kcal, animateRings);
 
-  const valid = isValid(m);
   const st = $("#ring-status");
-  if(valid){ st.textContent="✓ Dentro del plan"; st.style.color="var(--accent)"; }
+  if(count===0){ st.textContent="Elige tus 4 comidas"; st.style.color="var(--text-3)"; }
+  else if(count<4){ st.textContent=`${count} de 4 elegidas`; st.style.color="var(--amber)"; }
+  else if(isValid(m)){ st.textContent="✓ Dentro del plan"; st.style.color="var(--accent)"; }
   else { st.textContent="Fuera de rango"; st.style.color="var(--amber)"; }
 
-  setSaveBtn(meals.saved);
+  setSaveBtn(meals, count);
 }
 
 function setRings(prot, kcal, animate){
@@ -243,41 +257,65 @@ function animateCount(el, to){
   requestAnimationFrame(step);
 }
 
-function setSaveBtn(saved){
+function setSaveBtn(meals, count){
   const btn=$("#btn-save"), lbl=$("#save-lbl");
-  if(saved){ btn.classList.add("saved"); lbl.textContent="Día completado"; }
-  else { btn.classList.remove("saved"); lbl.textContent="Completar día"; }
+  btn.classList.remove("saved","incomplete");
+  if(meals && meals.saved){
+    btn.classList.add("saved"); lbl.textContent="Día completado";
+  } else if(count<4){
+    btn.classList.add("incomplete");
+    lbl.textContent = count===0 ? "Elige tus 4 comidas" : `Faltan ${4-count} comida${4-count===1?'':'s'}`;
+  } else {
+    lbl.textContent="Completar día";
+  }
 }
 
-/* ---------- generar día ---------- */
-function generateDay(){
-  haptic(18);
-  const btn=$("#btn-generate");
-  btn.classList.add("loading","flash");
-  setTimeout(()=>btn.classList.remove("flash"),800);
+function spawnRipple(btn, e){
+  const rect = btn.getBoundingClientRect();
+  const x = e && e.clientX != null ? e.clientX-rect.left : rect.width/2;
+  const y = e && e.clientY != null ? e.clientY-rect.top : rect.height/2;
+  const size = Math.max(rect.width, rect.height) * 1.8;
+  const r = document.createElement("span");
+  r.className = "ripple";
+  r.style.width = r.style.height = size+"px";
+  r.style.left = (x - size/2)+"px";
+  r.style.top = (y - size/2)+"px";
+  btn.appendChild(r);
+  setTimeout(()=>r.remove(), 650);
+}
 
-  // El plan está construido para que CUALQUIER combo 1-de-cada-bloque sea válido.
-  const meals = { date:todayKey(), saved:false };
-  BLOCKS.forEach(b => meals[b] = rand(DATA[b]).id);
-
-  setTimeout(()=>{
-    state.today = meals; save.today();
-    renderHoy(true);
-    $$(".meal").forEach((el,i)=> setTimeout(()=>el.classList.add("swap"), i*45));
-    btn.classList.remove("loading");
-    haptic(10);
-  }, 360);
+function confettiBurst(originEl){
+  const rect = originEl.getBoundingClientRect();
+  const cx = rect.left + rect.width/2, cy = rect.top + rect.height/2;
+  const colors = ["#3ddc97","#f6b24b","#5aa8ff","#ff5a7a","#9682ff"];
+  for(let i=0;i<16;i++){
+    const p = document.createElement("div");
+    p.className = "confetti-piece";
+    const angle = Math.random()*Math.PI*2, dist = 50+Math.random()*80;
+    p.style.setProperty("--dx", (Math.cos(angle)*dist)+"px");
+    p.style.setProperty("--dy", (Math.sin(angle)*dist - 36)+"px");
+    p.style.setProperty("--rot", (Math.random()*360)+"deg");
+    p.style.left = cx+"px"; p.style.top = cy+"px";
+    p.style.background = colors[i % colors.length];
+    document.body.appendChild(p);
+    setTimeout(()=>p.remove(), 950);
+  }
 }
 
 /* ---------- completar día ---------- */
 function completeDay(){
-  if(!state.today){ toast("Genera un día primero"); return; }
+  const count = state.today ? BLOCKS.filter(b=>state.today[b]).length : 0;
+  if(count<4){
+    haptic(8);
+    toast(count===0 ? "Elige tus 4 comidas primero" : `Te faltan ${4-count} comida${4-count===1?'':'s'} por elegir`);
+    return;
+  }
   haptic(15);
   if(state.today.saved){
     // descompletar
     state.today.saved=false; save.today();
     state.history = state.history.filter(h=>h.date!==state.today.date); save.hist();
-    setSaveBtn(false); toast("Día desmarcado");
+    setSaveBtn(state.today, 4); toast("Día desmarcado");
     return;
   }
   state.today.saved=true; save.today();
@@ -287,7 +325,8 @@ function completeDay(){
   state.history.push(entry);
   state.history.sort((a,b)=>a.date<b.date?1:-1);
   save.hist();
-  setSaveBtn(true);
+  setSaveBtn(state.today, 4);
+  confettiBurst($("#btn-save"));
   toast("✓ Día guardado en tu progreso");
 }
 
@@ -329,14 +368,14 @@ function openSwap(block){
       </button>
     </div>`;
   }).join("");
-  openSheet(`Cambiar ${BLOCK_LABEL[block].toLowerCase()}`, rows);
+  openSheet(`${current?'Cambiar':'Elegir'} ${BLOCK_LABEL[block].toLowerCase()}`, rows);
 
   $("#sheet-body").onclick = e => {
     const fb = e.target.closest("[data-minifav]");
     if(fb){ e.stopPropagation(); toggleFav(block, +fb.dataset.minifav); openSwap(block); return; }
     const pick = e.target.closest("[data-pick]");
     if(pick){
-      if(!state.today){ state.today={date:todayKey(),saved:false}; BLOCKS.forEach(b=>state.today[b]=DATA[b][0].id); }
+      ensureTodayShell();
       state.today[block] = +pick.dataset.pick;
       state.today.saved=false; save.today();
       closeSheet(); haptic(12);
@@ -347,12 +386,18 @@ function openSwap(block){
 }
 
 /* ---------- detalle de comida ---------- */
-function openDetail(block){
+function openDetail(block, id=null, context="today"){
   haptic();
-  if(!state.today) return;
-  const it = item(block, state.today[block]);
+  if(context==="today" && !state.today) return;
+  const realId = id ?? state.today[block];
+  const it = item(block, realId);
   const fav = state.favorites[block].includes(it.id);
   const ings = parseIngredients(it.prep);
+  const ctaHtml = context==="today"
+    ? `<button class="btn-soft ${fav?'saved':''}" data-detailfav="${block}|${it.id}">${fav?'❤️ En favoritos':'🤍 Añadir a favoritos'}</button>
+       <button class="btn-soft" data-detailswap="${block}">Cambiar</button>`
+    : `<button class="btn-soft ${fav?'saved':''}" data-detailfav="${block}|${it.id}">${fav?'❤️ En favoritos':'🤍 Añadir a favoritos'}</button>
+       <button class="btn-soft" data-detailuse="${block}|${it.id}">Usar hoy</button>`;
   const html = `
     <div class="detail-hero" style="background:${CAT_TINT[block]}">${it.emoji}</div>
     <div class="meal-tag" style="margin-top:14px">${BLOCK_LABEL[block]}</div>
@@ -368,16 +413,22 @@ function openDetail(block){
     <div class="prep">
       <b>Cómo prepararla.</b> Pesa cada alimento en el estado indicado: arroz y pasta <b>cocidos</b>, atún <b>escurrido</b>, carnes y pescados <b>en crudo</b> antes de cocinar, y el aceite <b>pesado</b> (ahí se escapan calorías). Cocina a la plancha, horno o hervido sin grasas extra y monta el plato.
     </div>
-    <div class="detail-cta">
-      <button class="btn-soft ${fav?'saved':''}" data-detailfav="${block}">${fav?'❤️ En favoritos':'🤍 Añadir a favoritos'}</button>
-      <button class="btn-soft" data-detailswap="${block}">Cambiar</button>
-    </div>`;
+    <div class="detail-cta">${ctaHtml}</div>`;
   openSheet("Detalle", html);
   $("#sheet-body").onclick = e => {
     const f=e.target.closest("[data-detailfav]");
-    if(f){ toggleFav(block,it.id); openDetail(block); return; }
+    if(f){ const [b,fid]=f.dataset.detailfav.split("|"); toggleFav(b,+fid); openDetail(block,realId,context); return; }
     const s=e.target.closest("[data-detailswap]");
-    if(s){ closeSheet(); setTimeout(()=>openSwap(block),260); }
+    if(s){ closeSheet(); setTimeout(()=>openSwap(block),260); return; }
+    const u=e.target.closest("[data-detailuse]");
+    if(u){
+      const [b,uid]=u.dataset.detailuse.split("|");
+      ensureTodayShell();
+      state.today[b]=+uid; state.today.saved=false; save.today();
+      closeSheet(); haptic(12);
+      go("hoy"); setTimeout(()=>renderHoy(true),60);
+      toast(`${item(b,+uid).name} añadido a Hoy`);
+    }
   };
 }
 
@@ -391,8 +442,49 @@ function toggleFav(block, id){
 }
 
 /* ============================================================
-   MENÚS CERRADOS
+   RECETAS (las 40 opciones, navegables por bloque)
    ============================================================ */
+let recetasBlock = "desayuno";
+function renderRecetas(){
+  const segs = $$(".seg");
+  const idx = BLOCKS.indexOf(recetasBlock);
+  segs.forEach(s=>s.classList.toggle("active", s.dataset.block===recetasBlock));
+  $("#seg-pill").style.transform = `translateX(${idx*100}%)`;
+
+  const grid = $("#recipe-grid");
+  grid.innerHTML = DATA[recetasBlock].map((it,i)=>{
+    const fav = state.favorites[recetasBlock].includes(it.id);
+    return `
+    <div class="recipe-card" style="animation-delay:${i*40}ms" data-rid="${it.id}">
+      <div class="thumb" style="background:${CAT_TINT[recetasBlock]}">${it.emoji}</div>
+      <div class="meal-body">
+        <div class="meal-name">${it.name}</div>
+        <div class="meal-macros">
+          <span class="chip p">${it.prot} g</span>
+          <span class="chip k">${it.kcal} kcal</span>
+        </div>
+      </div>
+      <button class="fav ${fav?'on':''}" data-rfav="${it.id}" aria-label="Favorito">
+        <svg viewBox="0 0 24 24" fill="${fav?'currentColor':'none'}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.2C.4 8.6 2 5 5.4 5 7.5 5 9 6.3 12 9c3-2.7 4.5-4 6.6-4C22 5 23.6 8.6 22 11.8 19.5 16.4 12 21 12 21Z"/></svg>
+      </button>
+    </div>`;
+  }).join("");
+
+  grid.onclick = e => {
+    const f = e.target.closest("[data-rfav]");
+    if(f){ haptic(10); toggleFav(recetasBlock, +f.dataset.rfav); renderRecetas(); return; }
+    const c = e.target.closest("[data-rid]");
+    if(c){ openDetail(recetasBlock, +c.dataset.rid, "browse"); }
+  };
+}
+function bindSegmented(){
+  $("#recipe-segmented").addEventListener("click", e=>{
+    const s = e.target.closest(".seg"); if(!s) return;
+    recetasBlock = s.dataset.block;
+    haptic(8);
+    renderRecetas();
+  });
+}
 function renderMenus(){
   $("#menus-list").innerHTML = MENUS.map((mn,i)=>{
     const emos = [item("desayuno",mn.d),item("comida",mn.c),item("merienda",mn.m),item("cena",mn.ce)];
@@ -610,7 +702,7 @@ function openSearch(){
     const o=e.target.closest("[data-sblock]");
     if(!o) return;
     const b=o.dataset.sblock, id=+o.dataset.sid;
-    if(!state.today){ state.today={date:todayKey(),saved:false}; BLOCKS.forEach(x=>state.today[x]=DATA[x][0].id); }
+    ensureTodayShell();
     state.today[b]=id; state.today.saved=false; save.today();
     closeSheet(); go("hoy"); setTimeout(()=>renderHoy(true),60);
     toast(`${item(b,id).name} añadido a Hoy`);
@@ -645,7 +737,7 @@ function openSettings(){
       Cieg · plan validado 140 g (136-149 g prot · 1840-1970 kcal).<br>Todos tus datos viven solo en este dispositivo.
     </p>
     <p style="color:var(--text-3);font-size:11px;line-height:1.6;text-align:center;margin:10px 6px">
-      Atajos de teclado: <b>G</b> generar · <b>S</b> completar · <b>/</b> buscar · <b>T</b> tema · <b>1–4</b> ir a pestañas
+      Atajos de teclado: <b>G</b> siguiente hueco · <b>S</b> completar · <b>/</b> buscar · <b>T</b> tema · <b>1–5</b> ir a pestañas
     </p>`;
   openSheet("Ajustes", html);
   $("#set-theme").onclick = e => { toggleTheme(); e.target.classList.toggle("on"); };
@@ -689,14 +781,37 @@ function toggleTheme(){
 /* ============================================================
    NAVEGACIÓN
    ============================================================ */
-const TABS = ["hoy","menus","compra","progreso"];
+const TABS = ["hoy","recetas","menus","compra","progreso"];
 function go(tab){
-  $$(".screen").forEach(s=>s.classList.toggle("active", s.dataset.tab===tab));
+  const activeBefore = $(".screen.active");
+  const oldTab = activeBefore ? activeBefore.dataset.tab : tab;
+  const oldIdx = TABS.indexOf(oldTab), newIdx = TABS.indexOf(tab);
+  const dir = newIdx>oldIdx ? 1 : (newIdx<oldIdx ? -1 : 0);
+
+  $$(".screen").forEach(s=>{
+    if(s.dataset.tab===tab){
+      if(s!==activeBefore){
+        s.classList.add("active");
+        s.style.transition="none";
+        s.style.transform = dir!==0 ? `translateX(${dir*28}px)` : "translateX(0)";
+        s.style.opacity = dir!==0 ? "0" : "1";
+        void s.offsetWidth;
+        s.style.transition = "transform .46s var(--ease-out-expo), opacity .34s ease";
+        s.style.transform = "translateX(0)";
+        s.style.opacity = "1";
+      }
+    } else if(s.classList.contains("active")){
+      s.classList.remove("active");
+      s.style.transition=""; s.style.transform=""; s.style.opacity="";
+    }
+  });
+
   $$(".tab").forEach(t=>t.classList.toggle("active", t.dataset.go===tab));
   window.scrollTo({top:0,behavior:"instant"});
   if(tab==="compra") renderShop();
   if(tab==="progreso") renderProgreso();
   if(tab==="menus") renderMenus();
+  if(tab==="recetas") renderRecetas();
   if(tab==="hoy") renderHoy(false);
 }
 
@@ -704,8 +819,8 @@ function go(tab){
    EVENTOS GLOBALES
    ============================================================ */
 function bind(){
+  bindSegmented();
   $$(".tab").forEach(t=>t.onclick=()=>{ haptic(8); go(t.dataset.go); });
-  $("#btn-generate").onclick = generateDay;
   $("#btn-save").onclick = completeDay;
   $("#btn-theme").onclick = toggleTheme;
   $("#btn-search").onclick = openSearch;
@@ -720,6 +835,8 @@ function bind(){
       fav.querySelector("svg").setAttribute("fill", fav.classList.contains("on")?"currentColor":"none"); return; }
     const sw=e.target.closest("[data-swap]"); if(sw){ openSwap(sw.dataset.swap); return; }
     const det=e.target.closest("[data-detail]"); if(det){ openDetail(det.dataset.detail); return; }
+    const slot=e.target.closest("[data-slot]");
+    if(slot){ spawnRipple(slot, e); setTimeout(()=>openSwap(slot.dataset.slot), 90); }
   };
 
   // header de ajustes: long-press en tema abre ajustes; doble botón -> usamos icono tema = toggle, ajustes via gesto.
@@ -749,12 +866,16 @@ function bind(){
   window.addEventListener("keydown",e=>{
     if(e.target.tagName==="INPUT") return;
     const k=e.key.toLowerCase();
-    if(k==="g"){ go("hoy"); generateDay(); }
+    if(k==="g"){
+      go("hoy");
+      const pending = BLOCKS.find(b => !state.today || !state.today[b]);
+      if(pending) setTimeout(()=>openSwap(pending), 80); else toast("Ya tienes las 4 comidas elegidas");
+    }
     else if(k==="s"){ completeDay(); }
     else if(k==="/"){ e.preventDefault(); openSearch(); }
     else if(k==="t"){ toggleTheme(); }
     else if(k==="escape"){ closeSheet(); }
-    else if(["1","2","3","4"].includes(k)){ go(TABS[+k-1]); }
+    else if(["1","2","3","4","5"].includes(k)){ go(TABS[+k-1]); }
   });
 }
 

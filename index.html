@@ -26,6 +26,8 @@
   --r-xl:30px; --r-lg:22px; --r-md:16px; --r-sm:11px;
   --ease:cubic-bezier(.22,1,.36,1);
   --ease-soft:cubic-bezier(.4,0,.2,1);
+  --ease-spring:cubic-bezier(.34,1.56,.64,1);
+  --ease-out-expo:cubic-bezier(.16,1,.3,1);
   --safe-b:env(safe-area-inset-bottom,0px);
   --safe-t:env(safe-area-inset-top,0px);
   --nav-h:64px;
@@ -91,9 +93,8 @@ body::before{
   max-width:var(--maxw);margin:0 auto;min-height:100dvh;position:relative;
   padding:0 0 calc(var(--nav-h) + var(--safe-b) + 18px);
 }
-.screen{display:none;animation:screenIn .5s var(--ease) both}
+.screen{display:none}
 .screen.active{display:block}
-@keyframes screenIn{from{opacity:0;transform:translateY(10px) scale(.992)}to{opacity:1;transform:none}}
 
 header.top{
   position:sticky;top:0;z-index:40;
@@ -107,7 +108,7 @@ header.top{
 .iconbtn{
   width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
   background:var(--surface);border:1px solid var(--line);color:var(--text);
-  transition:transform .25s var(--ease),background .3s;
+  transition:transform .25s var(--ease-spring),background .3s;
 }
 .iconbtn:active{transform:scale(.88)}
 .head-actions{display:flex;gap:9px}
@@ -152,46 +153,46 @@ header.top{
 .macro-legend span{color:var(--text-2);font-weight:500}
 
 /* ============================================================
-   GENERATE BUTTON (signature)
+   GENERATE / ACTION BUTTON (botón "Usar este menú hoy", etc.)
    ============================================================ */
 .generate{
   width:100%;margin:18px 0 4px;padding:19px;border-radius:var(--r-lg);
   font-size:17px;font-weight:700;letter-spacing:-.01em;
   color:#04130c;
   background:linear-gradient(135deg,var(--accent),#7af0c1 90%);
-  box-shadow:0 12px 34px -10px var(--accent-soft),0 0 0 0 var(--accent);
+  box-shadow:0 12px 34px -10px var(--accent-soft);
   display:flex;align-items:center;justify-content:center;gap:10px;
-  transition:transform .3s var(--ease),box-shadow .3s,filter .3s;
-  position:relative;overflow:hidden;
+  transition:transform .3s var(--ease-spring),box-shadow .3s,filter .3s;
+  position:relative;overflow:hidden;isolation:isolate;
 }
 [data-theme="light"] .generate{color:#fff}
-.generate:active{transform:scale(.97)}
-.generate:disabled{opacity:.6}
-.generate .spin{display:none}
-.generate.loading .lbl{opacity:.55}
-.generate.loading .spin{display:inline-grid}
-.spin{width:18px;height:18px;border-radius:50%;border:2.4px solid rgba(0,0,0,.25);
-  border-top-color:#04130c;animation:rot .7s linear infinite}
-@keyframes rot{to{transform:rotate(360deg)}}
-.generate::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.45),transparent 70%);
-  transform:translateX(-120%)}
-.generate.flash::after{animation:sheen .8s var(--ease)}
-@keyframes sheen{to{transform:translateX(120%)}}
+.generate:active{transform:scale(.965)}
+.generate:disabled{opacity:.7}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.5);transform:scale(0);
+  pointer-events:none;animation:rip .65s var(--ease-out-expo) forwards;z-index:0}
+@keyframes rip{to{transform:scale(1);opacity:0}}
 
 /* ============================================================
    MEAL CARDS
    ============================================================ */
-.meals{display:flex;flex-direction:column;gap:11px;margin-top:6px}
+.meals{display:flex;flex-direction:column;gap:11px;margin-top:6px;perspective:900px}
 .meal{
   display:flex;align-items:center;gap:14px;padding:13px;border-radius:var(--r-lg);
   background:var(--surface);border:1px solid var(--line);position:relative;
-  transition:transform .3s var(--ease),border-color .3s,background .3s;
+  transition:transform .3s var(--ease-spring),border-color .3s,background .3s;
   animation:mealIn .55s var(--ease) both;
 }
 .meal:active{transform:scale(.985)}
+.meal.slot{background:transparent;border-style:dashed;border-color:var(--line)}
+.meal.slot:active{transform:scale(.97)}
+.slot-thumb{display:grid;place-items:center;font-size:25px;font-weight:300;line-height:1;
+  color:var(--accent);background:var(--accent-soft);border:1.5px dashed var(--accent);box-shadow:none}
+.slot-name{color:var(--text-2)}
+.slot-hint{font-size:12px;color:var(--text-3);margin-top:2px}
+.slot-chevron{margin-left:auto;color:var(--text-3);font-size:21px;font-weight:300;flex:none}
 @keyframes mealIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-.meal.swap{animation:swap .5s var(--ease)}
-@keyframes swap{0%{opacity:.2;transform:translateY(-8px) scale(.97)}100%{opacity:1;transform:none}}
+.meal.swap{animation:swap .55s var(--ease-spring)}
+@keyframes swap{0%{opacity:.15;transform:translateY(-10px) scale(.94) rotateX(8deg)}100%{opacity:1;transform:none}}
 .thumb{
   width:58px;height:58px;border-radius:15px;flex:none;display:grid;place-items:center;
   font-size:28px;position:relative;overflow:hidden;
@@ -207,20 +208,21 @@ header.top{
 .chip.k{background:var(--amber-soft);color:var(--amber)}
 .meal-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
 .fav{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--text-3);
-  transition:transform .3s var(--ease),color .3s;font-size:0}
+  transition:transform .3s var(--ease-spring),color .3s;font-size:0}
 .fav svg{width:18px;height:18px}
 .fav.on{color:#ff5a7a}
 .fav:active{transform:scale(.8)}
 .swapbtn{font-size:12.5px;font-weight:650;color:var(--text-2);padding:6px 12px;border-radius:999px;
-  background:var(--surface-2);border:1px solid var(--line);transition:transform .25s var(--ease)}
+  background:var(--surface-2);border:1px solid var(--line);transition:transform .25s var(--ease-spring)}
 .swapbtn:active{transform:scale(.9)}
 
 .row-actions{display:flex;gap:10px;margin-top:16px}
 .btn-soft{flex:1;padding:14px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--line);
   font-weight:650;font-size:14.5px;display:flex;align-items:center;justify-content:center;gap:8px;
-  transition:transform .25s var(--ease),background .3s}
+  transition:transform .25s var(--ease-spring),background .3s}
 .btn-soft:active{transform:scale(.96)}
 .btn-soft.saved{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.btn-soft.incomplete{color:var(--text-3)}
 
 /* ============================================================
    BOTTOM NAV
@@ -241,7 +243,7 @@ nav.tabbar{
 .tab.active{color:var(--text)}
 .tab.active svg{transform:translateY(-1px) scale(1.06)}
 .tab.active::before{content:"";position:absolute;top:9px;width:30px;height:30px;border-radius:50%;
-  background:var(--accent-soft);z-index:-1;animation:pop .4s var(--ease)}
+  background:var(--accent-soft);z-index:-1;animation:pop .45s var(--ease-spring)}
 @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 .tab:active svg{transform:scale(.85)}
 
@@ -305,7 +307,7 @@ nav.tabbar{
    MENUS (No pensar)
    ============================================================ */
 .menu-card{padding:17px;border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--line);
-  margin-bottom:12px;transition:transform .3s var(--ease),border-color .3s;animation:mealIn .5s var(--ease) both}
+  margin-bottom:12px;transition:transform .3s var(--ease-spring),border-color .3s;animation:mealIn .5s var(--ease-out-expo) both}
 .menu-card:active{transform:scale(.98)}
 .menu-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .menu-name{font-size:18px;font-weight:700;letter-spacing:-.02em}
@@ -371,6 +373,35 @@ nav.tabbar{
 .hist-body .s{font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums}
 
 /* empty states */
+/* ============================================================
+   RECETAS (todas las opciones por bloque)
+   ============================================================ */
+.segmented{position:relative;display:flex;padding:4px;margin:4px 0 18px;
+  background:var(--surface-2);border:1px solid var(--line);border-radius:15px}
+.seg{flex:1;padding:10px 0;text-align:center;font-size:12.5px;font-weight:650;
+  color:var(--text-2);position:relative;z-index:1;border-radius:11px;transition:color .4s;letter-spacing:-.01em}
+.seg.active{color:#04130c}
+[data-theme="light"] .seg.active{color:#fff}
+.seg-pill{position:absolute;top:4px;left:4px;height:calc(100% - 8px);width:calc(25% - 4px);
+  background:linear-gradient(135deg,var(--accent),#7af0c1 90%);border-radius:11px;
+  transition:transform .48s var(--ease-spring);z-index:0;box-shadow:0 6px 16px -6px var(--accent-soft)}
+.recipe-grid{perspective:900px}
+.recipe-card{display:flex;align-items:center;gap:14px;padding:13px;border-radius:var(--r-lg);
+  background:var(--surface);border:1px solid var(--line);margin-bottom:10px;
+  transition:transform .3s var(--ease-spring),border-color .3s;
+  animation:cardIn .55s var(--ease-out-expo) both;transform-origin:top center}
+.recipe-card:active{transform:scale(.97)}
+@keyframes cardIn{from{opacity:0;transform:translateY(20px) scale(.93) rotateX(6deg)}to{opacity:1;transform:none}}
+.recipe-card .fav{margin-left:auto}
+
+/* ============================================================
+   CONFETTI
+   ============================================================ */
+.confetti-piece{position:fixed;width:7px;height:11px;border-radius:2px;z-index:200;
+  pointer-events:none;animation:confetti .9s var(--ease-out-expo) forwards;top:0;left:0}
+@keyframes confetti{to{transform:translate(var(--dx),var(--dy)) rotate(var(--rot));opacity:0}}
+
+/* empty states */
 .empty{text-align:center;padding:60px 30px;color:var(--text-2)}
 .empty .e{font-size:46px;margin-bottom:14px}
 .empty h4{font-size:17px;font-weight:650;color:var(--text);margin:0 0 6px}
@@ -390,7 +421,7 @@ nav.tabbar{
 .toggle{width:50px;height:30px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);position:relative;flex:none;transition:background .3s}
 .toggle.on{background:var(--accent);border-color:var(--accent)}
 .toggle::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;
-  transition:transform .3s var(--ease);box-shadow:0 2px 6px rgba(0,0,0,.25)}
+  transition:transform .3s var(--ease-spring);box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .toggle.on::after{transform:translateX(20px)}
 .danger{color:#ff5a7a}
 
@@ -398,11 +429,11 @@ nav.tabbar{
 .toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + var(--safe-b) + 26px);transform:translate(-50%,20px);
   z-index:120;background:var(--surface-solid);border:1px solid var(--line);color:var(--text);
   padding:13px 20px;border-radius:99px;font-size:14px;font-weight:600;box-shadow:var(--shadow);
-  opacity:0;pointer-events:none;transition:all .4s var(--ease);display:flex;align-items:center;gap:9px;max-width:90%}
+  opacity:0;pointer-events:none;transition:all .45s var(--ease-spring);display:flex;align-items:center;gap:9px;max-width:90%}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .toast .tdot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
 
-.fade-up{animation:mealIn .5s var(--ease) both}
+.fade-up{animation:mealIn .5s var(--ease-out-expo) both}
 .count{font-variant-numeric:tabular-nums}
 </style>
 </head>
@@ -446,11 +477,6 @@ nav.tabbar{
         </div>
       </div>
 
-      <button class="generate" id="btn-generate">
-        <span class="spin"></span>
-        <span class="lbl">Generar mi día</span>
-      </button>
-
       <div class="meals" id="meals"></div>
 
       <div class="row-actions">
@@ -459,6 +485,23 @@ nav.tabbar{
           <span id="save-lbl">Completar día</span>
         </button>
       </div>
+    </div>
+  </section>
+
+  <!-- ============== RECETAS ============== -->
+  <section class="screen" id="screen-recetas" data-tab="recetas">
+    <header class="top">
+      <div><div class="kicker">Las 40 opciones</div><h1 class="h1">Recetas<span class="accent">.</span></h1></div>
+    </header>
+    <div class="content">
+      <div class="segmented" id="recipe-segmented">
+        <div class="seg-pill" id="seg-pill"></div>
+        <button class="seg active" data-block="desayuno">Desayuno</button>
+        <button class="seg" data-block="comida">Comida</button>
+        <button class="seg" data-block="merienda">Merienda</button>
+        <button class="seg" data-block="cena">Cena</button>
+      </div>
+      <div class="recipe-grid" id="recipe-grid"></div>
     </div>
   </section>
 
@@ -507,6 +550,10 @@ nav.tabbar{
   <button class="tab active" data-go="hoy">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.2 12 3l9 7.2"/><path d="M5 9.5V21h14V9.5"/></svg>
     <span>Hoy</span>
+  </button>
+  <button class="tab" data-go="recetas">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+    <span>Recetas</span>
   </button>
   <button class="tab" data-go="menus">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2.2"/><rect x="13" y="3" width="8" height="8" rx="2.2"/><rect x="3" y="13" width="8" height="8" rx="2.2"/><rect x="13" y="13" width="8" height="8" rx="2.2"/></svg>
